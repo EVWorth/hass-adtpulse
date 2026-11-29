@@ -26,13 +26,17 @@ from custom_components.adtpulse.alarm_control_panel import (
 )
 
 
-def _alarm(zone_open: bool) -> tuple[ADTPulseAlarm, MagicMock]:
+def _alarm(
+    zone_open: bool, zone_state: str | None = None, zone_status: str = "Online"
+) -> tuple[ADTPulseAlarm, MagicMock]:
     """Return a disarmed alarm entity whose site has one zone."""
     site = MagicMock()
     site.id = "12345"
     site.alarm_control_panel.status = ADT_ALARM_OFF
     site.gateway.is_online = True
-    zone = MagicMock(state="Open" if zone_open else "OK", status="Online")
+    if zone_state is None:
+        zone_state = "Open" if zone_open else "OK"
+    zone = MagicMock(state=zone_state, status=zone_status)
     site.zones_as_dict = {1: zone}
     site.zones = [zone]
     for name in ("async_arm_home", "async_arm_away", "async_arm_night"):
@@ -55,7 +59,9 @@ async def test_force_arm_with_open_zone(hass, method, site_call):
     """Force arming skips the open-zone check and arms with force_arm."""
     entity, site = _alarm(zone_open=True)
     _capture_failures(hass, entity)
+    _capture_failures(hass, entity)
     await getattr(entity, method)()
+    entity._stop_confirm()
     getattr(site, site_call).assert_awaited_once_with(force_arm=True)
     entity._stop_confirm()
 
@@ -69,6 +75,33 @@ async def test_normal_arm_with_open_zone_is_refused(hass):
     site.async_arm_home.assert_not_called()
 
 
+@pytest.mark.parametrize("method", ["async_alarm_arm_home", "async_alarm_arm_away"])
+async def test_motion_does_not_block_arming(hass, method):
+    """A motion sensor reporting motion doesn't stop a normal arm (#24)."""
+    entity, site = _alarm(zone_open=True, zone_state="Motion")
+    _capture_failures(hass, entity)
+    await getattr(entity, method)()
+    entity._stop_confirm()
+    getattr(site, method.replace("_alarm", "")).assert_awaited_once_with()
+
+
+@pytest.mark.parametrize(
+    ("zone_state", "zone_status"),
+    [("Tamper", "Online"), ("Unknown", "Online"), ("Motion", "Low Battery")],
+)
+async def test_tamper_offline_or_trouble_still_blocks_arming(
+    hass, zone_state, zone_status
+):
+    """Tampered, offline and troubled zones still refuse a normal arm."""
+    entity, site = _alarm(
+        zone_open=True, zone_state=zone_state, zone_status=zone_status
+    )
+    _capture_failures(hass, entity)
+    with pytest.raises(HomeAssistantError, match="opened/tripped zone"):
+        await entity.async_alarm_arm_home()
+    site.async_arm_home.assert_not_called()
+
+
 async def test_arm_home_when_closed(hass):
     """A normal arm with every zone closed arms home."""
     entity, site = _alarm(zone_open=False)
@@ -76,6 +109,35 @@ async def test_arm_home_when_closed(hass):
     await entity.async_alarm_arm_home()
     site.async_arm_home.assert_awaited_once_with()
     entity._stop_confirm()
+
+
+async def test_arm_that_raises_clears_assumed_state(hass):
+    """An arm command that raises leaves the real state showing, not arming."""
+    entity, site = _alarm(zone_open=False)
+    site.async_arm_home.side_effect = RuntimeError("connection lost")
+    events = _capture_failures(hass, entity)
+    with pytest.raises(RuntimeError, match="connection lost"):
+        await entity.async_alarm_arm_home()
+    assert entity.alarm_state is AlarmControlPanelState.DISARMED
+    await hass.async_block_till_done()
+    assert len(events) == 1
+    assert events[0].data["action"] == "armed_home"
+    assert events[0].data["message"] == "connection lost"
+
+
+async def test_disarm_that_raises_clears_assumed_state(hass):
+    """A disarm command that raises leaves the real state showing, not disarming."""
+    entity, site = _alarm(zone_open=False)
+    site.alarm_control_panel.status = ADT_ALARM_AWAY
+    site.async_disarm = AsyncMock(side_effect=RuntimeError("connection lost"))
+    events = _capture_failures(hass, entity)
+    with pytest.raises(RuntimeError, match="connection lost"):
+        await entity.async_alarm_disarm()
+    assert entity.alarm_state is AlarmControlPanelState.ARMED_AWAY
+    await hass.async_block_till_done()
+    assert len(events) == 1
+    assert events[0].data["action"] == "disarmed"
+    assert events[0].data["message"] == "connection lost"
 
 
 async def test_unknown_status_update_does_not_raise():
@@ -104,6 +166,7 @@ async def test_refused_arm_fires_failure_event(hass):
     """A refused arm fires an event naming the open zone."""
     entity, site = _alarm(zone_open=True)
     site.zones_as_dict[1].name = "Front Door"
+    site.zones_as_dict[2] = MagicMock(state="Motion", status="Online")
     events = _capture_failures(hass, entity)
     with pytest.raises(HomeAssistantError):
         await entity.async_alarm_arm_away()

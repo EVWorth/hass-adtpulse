@@ -1,3 +1,16 @@
+## 1.0.2 (2026-11-29)
+
+### Fix
+
+- require pyadtpulse 3.0.1
+- don't refuse to arm while a motion sensor reports motion
+
+## 1.0.1 (2026-11-29)
+
+### Fix
+
+- clear the assumed alarm state when an arm or disarm command raises
+
 ## 1.0.0 (2026-11-24)
 
 ### Refactor
