@@ -1,3 +1,9 @@
+## 1.0.1 (2026-11-29)
+
+### Fix
+
+- clear the assumed alarm state when an arm or disarm command raises
+
 ## 1.0.0 (2026-11-24)
 
 ### Refactor
