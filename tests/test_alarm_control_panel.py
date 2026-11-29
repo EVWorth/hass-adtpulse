@@ -10,13 +10,17 @@ from homeassistant.components.alarm_control_panel import AlarmControlPanelState
 from custom_components.adtpulse.alarm_control_panel import ADTPulseAlarm
 
 
-def _alarm(zone_open: bool) -> tuple[ADTPulseAlarm, MagicMock]:
+def _alarm(
+    zone_open: bool, zone_state: str | None = None, zone_status: str = "Online"
+) -> tuple[ADTPulseAlarm, MagicMock]:
     """Return a disarmed alarm entity whose site has one zone."""
     site = MagicMock()
     site.id = "12345"
     site.alarm_control_panel.status = ADT_ALARM_OFF
     site.gateway.is_online = True
-    zone = MagicMock(state="Open" if zone_open else "OK", status="Online")
+    if zone_state is None:
+        zone_state = "Open" if zone_open else "OK"
+    zone = MagicMock(state=zone_state, status=zone_status)
     site.zones_as_dict = {1: zone}
     site.zones = [zone]
     for name in ("async_arm_home", "async_arm_away", "async_arm_night"):
@@ -45,6 +49,28 @@ async def test_force_arm_with_open_zone(method, site_call):
 async def test_normal_arm_with_open_zone_is_refused():
     """A normal arm with an open zone is refused without calling ADT."""
     entity, site = _alarm(zone_open=True)
+    with pytest.raises(HomeAssistantError, match="opened/tripped zone"):
+        await entity.async_alarm_arm_home()
+    site.async_arm_home.assert_not_called()
+
+
+@pytest.mark.parametrize("method", ["async_alarm_arm_home", "async_alarm_arm_away"])
+async def test_motion_does_not_block_arming(method):
+    """A motion sensor reporting motion doesn't stop a normal arm (#24)."""
+    entity, site = _alarm(zone_open=True, zone_state="Motion")
+    await getattr(entity, method)()
+    getattr(site, method.replace("_alarm", "")).assert_awaited_once_with()
+
+
+@pytest.mark.parametrize(
+    ("zone_state", "zone_status"),
+    [("Tamper", "Online"), ("Unknown", "Online"), ("Motion", "Low Battery")],
+)
+async def test_tamper_offline_or_trouble_still_blocks_arming(zone_state, zone_status):
+    """Tampered, offline and troubled zones still refuse a normal arm."""
+    entity, site = _alarm(
+        zone_open=True, zone_state=zone_state, zone_status=zone_status
+    )
     with pytest.raises(HomeAssistantError, match="opened/tripped zone"):
         await entity.async_alarm_arm_home()
     site.async_arm_home.assert_not_called()

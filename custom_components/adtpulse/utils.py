@@ -9,6 +9,9 @@ from homeassistant.helpers import entity_registry
 
 from .const import ADTPULSE_DOMAIN
 
+# pyadtpulse's state for a motion sensor that has just seen movement.
+ZONE_STATE_MOTION = "Motion"
+
 
 def migrate_entity_name(
     hass: HomeAssistant,
@@ -62,12 +65,20 @@ def zone_is_in_trouble(zone: ADTPulseZoneData) -> bool:
     return zone.status != STATE_ONLINE
 
 
+def zone_blocks_arming(zone: ADTPulseZoneData) -> bool:
+    """Determine if a zone should stop a normal (not forced) arm.
+
+    Active motion doesn't count: people move around while arming, and the
+    panel only watches motion sensors once the exit delay is over.
+    """
+    if zone_is_in_trouble(zone):
+        return True
+    return zone_is_open(zone) and zone.state != ZONE_STATE_MOTION
+
+
 def system_can_be_armed(site: ADTPulseSite) -> bool:
     """Determine is the system is able to be armed without being forced."""
     zones = site.zones_as_dict
     if zones is None:
         return False
-    for zone in zones.values():
-        if zone_is_open(zone) or zone_is_in_trouble(zone):
-            return False
-    return True
+    return not any(zone_blocks_arming(zone) for zone in zones.values())
