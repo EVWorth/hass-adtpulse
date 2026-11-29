@@ -1,3 +1,10 @@
+## 1.0.2 (2026-11-29)
+
+### Fix
+
+- require pyadtpulse 3.0.1
+- don't refuse to arm while a motion sensor reports motion
+
 ## 1.0.1 (2026-11-29)
 
 ### Fix
