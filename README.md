@@ -46,11 +46,11 @@ An automation can turn it into a notification:
 ```yaml
 automation:
   - alias: "Alarm: notify when arming fails"
-    trigger:
-      - platform: event
+    triggers:
+      - trigger: event
         event_type: adtpulse_alarm_action_failed
-    action:
-      - service: notify.mobile_app_my_phone
+    actions:
+      - action: notify.mobile_app_my_phone
         data:
           title: "Alarm did not change to {{ trigger.event.data.action }}"
           message: >-
