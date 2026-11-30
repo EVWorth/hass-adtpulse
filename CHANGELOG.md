@@ -1,3 +1,10 @@
+## 1.1.0 (2026-11-30)
+
+### Feat
+
+- report an accepted alarm command the panel never carries out
+- fire adtpulse_alarm_action_failed when arming or disarming fails
+
 ## 1.0.2 (2026-11-29)
 
 ### Fix
