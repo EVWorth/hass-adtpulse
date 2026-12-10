@@ -5,20 +5,21 @@ See https://github.com/EVWorth/hass-adtpulse
 
 import logging
 from typing import Any
-from asyncio import gather
+from asyncio import gather, timeout
 
 from pyadtpulse.const import (
     ADT_DEFAULT_POLL_INTERVAL,
     ADT_DEFAULT_RELOGIN_INTERVAL,
     ADT_DEFAULT_KEEPALIVE_INTERVAL,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.const import (
     CONF_HOST,
     CONF_PASSWORD,
     CONF_USERNAME,
     CONF_DEVICE_ID,
     CONF_SCAN_INTERVAL,
+    EVENT_HOMEASSISTANT_STOP,
 )
 from pyadtpulse.exceptions import (
     PulseConnectionError,
@@ -53,6 +54,9 @@ SUPPORTED_PLATFORMS = [
 ]
 
 CONFIG_SCHEMA = config_entry_only_config_schema(ADTPULSE_DOMAIN)
+
+# how long logging out may hold up Home Assistant's shutdown
+LOGOUT_ON_STOP_TIMEOUT = 10
 
 
 async def async_setup(
@@ -149,6 +153,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, SUPPORTED_PLATFORMS)
     # entities already have their data, no need to call async_refresh()
     entry.async_on_unload(entry.add_update_listener(options_listener))
+
+    async def _async_logout_on_stop(_event: Event) -> None:
+        """End the Pulse session when Home Assistant stops.
+
+        Home Assistant doesn't unload entries on shutdown, so without this the
+        session stays open at ADT. Pulse allows one session per account, and
+        it turns away the login after the restart while the old one is open.
+        """
+        await coordinator.stop()
+        try:
+            async with timeout(LOGOUT_ON_STOP_TIMEOUT):
+                await service.async_logout()
+        except Exception:
+            logger.warning("Could not log out of ADT Pulse on shutdown", exc_info=True)
+
+    entry.async_on_unload(
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_logout_on_stop)
+    )
     await coordinator.start()
     return True
 

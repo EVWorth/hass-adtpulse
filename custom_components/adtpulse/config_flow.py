@@ -28,7 +28,6 @@ from pyadtpulse.exceptions import (
 )
 from pyadtpulse.pyadtpulse_async import PyADTPulseAsync
 from homeassistant.config_entries import (
-    CONN_CLASS_CLOUD_PUSH,
     ConfigFlow,
     ConfigEntry,
     OptionsFlowWithConfigEntry,
@@ -63,7 +62,6 @@ class PulseConfigFlow(ConfigFlow, domain=ADTPULSE_DOMAIN):  # type: ignore
     """Handle a config flow for ADT Pulse."""
 
     VERSION = 1
-    CONNECTION_CLASS = CONN_CLASS_CLOUD_PUSH
 
     _reauth_entry: ConfigEntry | None = None
     _mfa_pulse: PyADTPulseAsync | None = None
