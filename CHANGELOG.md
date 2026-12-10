@@ -1,3 +1,9 @@
+## 1.1.2 (2026-12-10)
+
+### Fix
+
+- link devices to the gateway by device ID, not the deprecated via_device
+
 ## 1.1.1 (2026-12-10)
 
 ### Fix
