@@ -33,11 +33,11 @@ from homeassistant.components.alarm_control_panel import (
 
 from .const import ADTPULSE_DOMAIN
 from .utils import (
+    via_gateway,
     blocking_zones,
     get_alarm_unique_id,
     migrate_entity_name,
     system_can_be_armed,
-    get_gateway_unique_id,
 )
 from .base_entity import ADTPulseEntity
 from .coordinator import ALARM_CONTEXT, ADTPulseDataUpdateCoordinator
@@ -148,7 +148,7 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
             identifiers={(ADTPULSE_DOMAIN, self._site.id)},
             manufacturer=self._alarm.manufacturer,
             model=self._alarm.model,
-            via_device=(ADTPULSE_DOMAIN, get_gateway_unique_id(self._site)),
+            **via_gateway(self.hass, self.coordinator.config_entry, self._site),
             name=self._name,
         )
 
