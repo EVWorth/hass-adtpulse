@@ -25,6 +25,7 @@ from homeassistant.components.binary_sensor import (
 
 from .const import ADTPULSE_DOMAIN
 from .utils import (
+    via_gateway,
     zone_is_open,
     zone_is_in_trouble,
     migrate_entity_name,
@@ -248,7 +249,7 @@ class ADTPulseZoneSensor(ADTPulseEntity, BinarySensorEntity):
         """Return device info."""
         return DeviceInfo(
             identifiers={(ADTPULSE_DOMAIN, f"{self._site.id}-{self._my_zone.name}")},
-            via_device=(ADTPULSE_DOMAIN, get_gateway_unique_id(self._site)),
+            **via_gateway(self.hass, self.coordinator.config_entry, self._site),
             name=self._my_zone.name,
             manufacturer="ADT",
         )

@@ -43,6 +43,7 @@ from .const import (
     CONF_RELOGIN_INTERVAL,
     CONF_KEEPALIVE_INTERVAL,
 )
+from .utils import async_register_gateway_device
 from .coordinator import ADTPulseDataUpdateCoordinator
 
 logger = logging.getLogger(__name__)
@@ -147,6 +148,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             poll_interval,
             ex,
         )
+    async_register_gateway_device(hass, entry, service.site)
     coordinator = ADTPulseDataUpdateCoordinator(hass, service)
     hass.data.setdefault(ADTPULSE_DOMAIN, {})
     hass.data[ADTPULSE_DOMAIN][entry.entry_id] = coordinator

@@ -5,7 +5,9 @@ from pyadtpulse.const import STATE_OK, STATE_ONLINE
 from pyadtpulse.zones import ADTPulseZoneData
 from homeassistant.core import HomeAssistant
 from homeassistant.util import slugify
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry
+from homeassistant.config_entries import ConfigEntry
 
 from .const import ADTPULSE_DOMAIN
 
@@ -48,6 +50,48 @@ def migrate_entity_name(
 def get_gateway_unique_id(site: ADTPulseSite) -> str:
     """Get entity unique id for the gateway."""
     return f"adt_pulse_gateway_{site.id}"
+
+
+# Home Assistant 2026.9 replaced DeviceInfo's via_device (an identifier) with
+# via_device_id (a device registry ID), and deprecated via_device.
+VIA_DEVICE_ID_SUPPORTED = "via_device_id" in dr.DeviceInfo.__annotations__
+
+
+def gateway_identifier(site: ADTPulseSite) -> tuple[str, str]:
+    """Return the device registry identifier of the site's gateway."""
+    return (ADTPULSE_DOMAIN, get_gateway_unique_id(site))
+
+
+def async_register_gateway_device(
+    hass: HomeAssistant, entry: ConfigEntry, site: ADTPulseSite
+) -> None:
+    """Make sure the gateway device exists before devices that link to it.
+
+    The alarm panel's platform is set up before the gateway's, and a device
+    can only point at the gateway by ID once the gateway is registered. The
+    gateway's own entity fills in the rest of its details.
+    """
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={gateway_identifier(site)},
+        name="ADT Pulse Gateway",
+    )
+
+
+def via_gateway(
+    hass: HomeAssistant, entry: ConfigEntry | None, site: ADTPulseSite
+) -> dr.DeviceInfo:
+    """Return the DeviceInfo fields that link a device to the site's gateway."""
+    identifier = gateway_identifier(site)
+    if not VIA_DEVICE_ID_SUPPORTED:
+        return dr.DeviceInfo(via_device=identifier)
+    if entry is None:
+        return dr.DeviceInfo()
+    # Identifiers are only unique within a config entry, so search this one.
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        if identifier in device.identifiers:
+            return dr.DeviceInfo(via_device_id=device.id)
+    return dr.DeviceInfo()
 
 
 def get_alarm_unique_id(site: ADTPulseSite) -> str:
