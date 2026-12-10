@@ -1,3 +1,14 @@
+## 1.1.1 (2026-12-10)
+
+### Fix
+
+- require pyadtpulse 3.0.2
+- log out of ADT Pulse when Home Assistant stops
+
+### Refactor
+
+- drop the unused CONNECTION_CLASS from the config flow
+
 ## 1.1.0 (2026-11-30)
 
 ### Feat
