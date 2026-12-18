@@ -15,7 +15,7 @@ dev = [
     "pre-commit>=4.3.0",
     # Exact pin: ruff-action in the Validate workflow installs this version.
     # Keep it in sync with the ruff-pre-commit rev in .pre-commit-config.yaml.
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 test = [
     # The plugin pins an exact homeassistant. Without a floor, a homeassistant
