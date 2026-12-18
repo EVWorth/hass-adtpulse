@@ -27,6 +27,8 @@ updates:
 
   # Hook revs in .pre-commit-config.yaml. The ruff-pre-commit rev must match the
   # ruff pin in pyproject.toml's dev group, so merge both ruff bumps together.
+  # Dependabot only updates entries written `- repo:` first; see the note at the
+  # top of .pre-commit-config.yaml.
   - package-ecosystem: pre-commit
     directory: /
     schedule:
