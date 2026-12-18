@@ -9,6 +9,7 @@ from collections.abc import Callable, Coroutine
 from pyadtpulse.site import ADTPulseSite
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.util.dt import as_local
+from pyadtpulse.exceptions import PulseArmError, PulseOpenZonesError
 from pyadtpulse.alarm_panel import (
     ADT_ALARM_OFF,
     ADT_ALARM_AWAY,
@@ -154,7 +155,7 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
 
     async def _perform_alarm_action(
         self,
-        arm_disarm_func: Callable[[], Coroutine[Any, Any, bool]],
+        arm_disarm_func: Callable[[], Coroutine[Any, Any, None]],
         action: AlarmControlPanelState,
         force: bool = False,
     ) -> None:
@@ -236,7 +237,7 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
 
     async def _run_alarm_action(
         self,
-        arm_disarm_func: Callable[[], Coroutine[Any, Any, bool]],
+        arm_disarm_func: Callable[[], Coroutine[Any, Any, None]],
         action: AlarmControlPanelState,
         force: bool,
     ) -> bool:
@@ -248,8 +249,11 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
         Returns:
             True if Pulse accepted the command, False if the alarm was already
             in that state and no command was sent.
+
+        Raises:
+            HomeAssistantError: the alarm can't change to action, or Pulse
+                refused the command.
         """
-        result = True
         logger.debug("%s: Setting Alarm to %s", ADTPULSE_DOMAIN, action)
         if action != AlarmControlPanelState.DISARMED:
             self._check_if_system_armable(action, force)
@@ -264,15 +268,20 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
             self._assumed_state = AlarmControlPanelState.ARMING
         self.async_write_ha_state()
         try:
-            result = await arm_disarm_func()
+            await arm_disarm_func()
+        except PulseOpenZonesError as err:
+            logger.warning("Pulse won't set alarm to %s: zones are open", action)
+            raise HomeAssistantError(ARM_ERROR_MESSAGE) from err
+        except PulseArmError as err:
+            logger.warning("Pulse refused to set alarm to %s: %s", action, err)
+            raise HomeAssistantError(
+                f"Could not set alarm status to {action}: {err}"
+            ) from err
         finally:
             # Clear the assumed state however the call ends, so an exception
             # doesn't leave the entity stuck at arming/disarming.
             self._assumed_state = None
             self.async_write_ha_state()
-        if not result:
-            logger.warning("Could not %s ADT Pulse alarm", action)
-            raise HomeAssistantError(f"Could not set alarm status to {action}")
         return True
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:

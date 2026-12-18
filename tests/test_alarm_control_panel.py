@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.util.dt import utcnow
+from pyadtpulse.exceptions import PulseArmError, PulseOpenZonesError
 from pyadtpulse.alarm_panel import (
     ADT_ALARM_OFF,
     ADT_ALARM_AWAY,
@@ -40,7 +41,7 @@ def _alarm(
     site.zones_as_dict = {1: zone}
     site.zones = [zone]
     for name in ("async_arm_home", "async_arm_away", "async_arm_night"):
-        setattr(site, name, AsyncMock(return_value=True))
+        setattr(site, name, AsyncMock(return_value=None))
     coordinator = MagicMock()
     coordinator.adtpulse.site = site
     entity = ADTPulseAlarm(coordinator, site)
@@ -182,16 +183,33 @@ async def test_refused_arm_fires_failure_event(hass):
 
 
 async def test_failed_command_fires_failure_event(hass):
-    """An arm command ADT rejects fires an event with the error."""
+    """An arm command ADT rejects fires an event with ADT's reason."""
     entity, site = _alarm(zone_open=False)
-    site.async_arm_home.return_value = False
+    site.async_arm_home.side_effect = PulseArmError("Panel is busy")
     events = _capture_failures(hass, entity)
-    with pytest.raises(HomeAssistantError, match="Could not set alarm status"):
+    with pytest.raises(
+        HomeAssistantError, match="Could not set alarm status to armed_home: Panel"
+    ):
         await entity.async_alarm_arm_home()
+    assert entity.alarm_state is AlarmControlPanelState.DISARMED
     await hass.async_block_till_done()
     assert len(events) == 1
     assert events[0].data["action"] == "armed_home"
+    assert events[0].data["message"] == (
+        "Could not set alarm status to armed_home: Panel is busy"
+    )
     assert events[0].data["blocking_zones"] == []
+
+
+async def test_pulse_open_zones_error_says_to_force_arm(hass):
+    """Pulse finding open zones that HA thought closed suggests force arming."""
+    entity, site = _alarm(zone_open=False)
+    site.async_arm_away.side_effect = PulseOpenZonesError("Zones are open")
+    events = _capture_failures(hass, entity)
+    with pytest.raises(HomeAssistantError, match="opened/tripped zone"):
+        await entity.async_alarm_arm_away()
+    await hass.async_block_till_done()
+    assert events[0].data["message"] == ARM_ERROR_MESSAGE
 
 
 async def test_connection_error_fires_failure_event(hass):
@@ -269,7 +287,7 @@ async def test_new_action_replaces_pending_check(hass):
     """A second action cancels the first action's check."""
     entity, site = _alarm(zone_open=False)
     events = _capture_failures(hass, entity)
-    site.async_disarm = AsyncMock(return_value=True)
+    site.async_disarm = AsyncMock(return_value=None)
     await entity.async_alarm_arm_home()
     _report(entity, site, ADT_ALARM_ARMING)
     await entity.async_alarm_disarm()
