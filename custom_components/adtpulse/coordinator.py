@@ -172,6 +172,11 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
                     ADTPULSE_DOMAIN,
                     ex.backoff.get_current_backoff_interval(),
                 )
+            except PulseConnectionError as ex:
+                # Such as PulseResponseError for an unusable page. pyadtpulse
+                # keeps polling, so keep waiting for the next update.
+                logger.debug("%s: coordinator received %s", ADTPULSE_DOMAIN, ex)
+                update_exception = ex
             except CancelledError:
                 logger.debug("%s: coordinator received cancellation", ADTPULSE_DOMAIN)
                 return

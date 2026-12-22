@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pyadtpulse.exceptions import (
+    PulseResponseError,
     PulseMFARequiredError,
     PulseNotLoggedInError,
     PulseAccountLockedError,
@@ -70,6 +71,18 @@ async def test_dropped_session_logs_back_in_without_reauth(hass):
     coordinator.config_entry.async_start_reauth.assert_not_called()
     assert pulse.async_wait_for_update.await_count == 3
     coordinator._relogin_backoff.reset_backoff.assert_called_once()
+
+
+async def test_bad_page_does_not_stop_updates(hass):
+    """An unusable page is reported, and the next update still gets through."""
+    update = PulseUpdate(alarm_changed=False, updated_zones=set())
+    coordinator, pulse = _run_coordinator(hass, [PulseResponseError("empty"), update])
+    with patch.object(coordinator, "_publish_update") as publish:
+        await coordinator._async_update_data()
+    assert pulse.async_wait_for_update.await_count == 3
+    publish.assert_any_call(update, None)
+    pulse.async_login.assert_not_called()
+    coordinator.config_entry.async_start_reauth.assert_not_called()
 
 
 async def test_failed_relogin_retries_with_backoff(hass):

@@ -48,7 +48,7 @@ Home Assistant release makes uv fall back to a plugin too old to run.
   handled by logging back in.
 - **Only one session per account works.** A second login with the same
   credentials logs the first one out.
-- **pyadtpulse is capped below its next major** (`pyadtpulse>=3.0.2,<4` in
+- **pyadtpulse is capped below its next major** (`pyadtpulse>=4.0.0,<5` in
   `manifest.json` and `pyproject.toml`), so a pyadtpulse major reaches users
   only through a release of this integration that raises the cap. Keep both
   requirement lines in step.
