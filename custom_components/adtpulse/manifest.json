@@ -13,5 +13,5 @@
     "requirements": [
         "pyadtpulse>=4.0.0,<5"
     ],
-    "version": "1.1.3"
+    "version": "1.2.0"
 }
