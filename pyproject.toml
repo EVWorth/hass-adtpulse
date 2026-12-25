@@ -22,6 +22,9 @@ test = [
     # release the plugin doesn't support yet makes uv fall back to an ancient
     # plugin (0.2.1, pytest 6), which can't run on Python 3.14.
     "pytest-homeassistant-custom-component>=0.13.375",
+    # The plugin (0.13.375) patches habluetooth.util.recover_adapter, which
+    # habluetooth 10 removed. Drop this cap once a newer plugin works with it.
+    "habluetooth<10",
 ]
 
 [tool.uv]
