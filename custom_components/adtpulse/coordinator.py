@@ -211,8 +211,13 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
             if not self.last_update_success:
                 self.async_update_listeners()
         else:
+            recovered = self.last_exception is not None
             self.last_exception = None
             self.async_set_updated_data(data)
+            if recovered:
+                # The error made every entity unavailable, and the update only
+                # reaches those it names, so tell the rest that it's over.
+                super().async_update_listeners()
 
     def _start_reauth(self, ex: Exception) -> None:
         """Ask the user to re-authenticate after Pulse rejected the login."""
