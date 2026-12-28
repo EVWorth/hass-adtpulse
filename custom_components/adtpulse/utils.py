@@ -1,5 +1,7 @@
 """ADT Pulse utility functions."""
 
+from typing import Any
+
 from pyadtpulse.site import ADTPulseSite
 from pyadtpulse.const import STATE_OK, STATE_ONLINE
 from pyadtpulse.zones import ADTPulseZoneData
@@ -80,18 +82,22 @@ def async_register_gateway_device(
 
 def via_gateway(
     hass: HomeAssistant, entry: ConfigEntry | None, site: ADTPulseSite
-) -> dr.DeviceInfo:
-    """Return the DeviceInfo fields that link a device to the site's gateway."""
+) -> dict[str, Any]:
+    """Return the DeviceInfo fields that link a device to the site's gateway.
+
+    This is a plain dict because Home Assistant deprecated unpacking a
+    DeviceInfo, and callers unpack this into their own.
+    """
     identifier = gateway_identifier(site)
     if not VIA_DEVICE_ID_SUPPORTED:
-        return dr.DeviceInfo(via_device=identifier)
+        return {"via_device": identifier}
     if entry is None:
-        return dr.DeviceInfo()
+        return {}
     # Identifiers are only unique within a config entry, so search this one.
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         if identifier in device.identifiers:
-            return dr.DeviceInfo(via_device_id=device.id)
-    return dr.DeviceInfo()
+            return {"via_device_id": device.id}
+    return {}
 
 
 def get_alarm_unique_id(site: ADTPulseSite) -> str:
