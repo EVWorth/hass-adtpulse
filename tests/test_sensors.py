@@ -9,6 +9,27 @@ from custom_components.adtpulse.sensor import (
     CONNECTION_STATUS_STRINGS,
     ADTPulseConnectionStatus,
 )
+from custom_components.adtpulse.binary_sensor import ADTPulseZoneSensor
+
+
+def _zone_sensor(trouble_indicator: bool, **zone) -> ADTPulseZoneSensor:
+    """Return a sensor for zone 1, a door."""
+    site = MagicMock()
+    site.zones_as_dict = {1: MagicMock(tags=("sensor", "doorWindow"), **zone)}
+    return ADTPulseZoneSensor(MagicMock(), site, 1, trouble_indicator)
+
+
+def test_trouble_type_is_the_trouble():
+    """The trouble sensor says what is wrong, not whether the door is open."""
+    sensor = _zone_sensor(True, state="OK", status="Low Battery")
+    assert sensor.is_on
+    assert sensor.extra_state_attributes == {"trouble_type": "Low Battery"}
+
+
+def test_zone_without_activity_has_no_timestamp():
+    """A zone Pulse has no activity for doesn't claim some in 1970."""
+    sensor = _zone_sensor(False, state="OK", status="Online", last_activity_timestamp=0)
+    assert sensor.extra_state_attributes["last_activity_timestamp"] is None
 
 
 @pytest.mark.parametrize(

@@ -234,13 +234,17 @@ class ADTPulseZoneSensor(ADTPulseEntity, BinarySensorEntity):
         """
         if self._is_trouble_indicator:
             if self.is_on:
-                return {"trouble_type": self._my_zone.state}
+                return {"trouble_type": self._my_zone.status}
             else:
                 return {"trouble_type": None}
+        last_activity = self._my_zone.last_activity_timestamp
         return {
             "status": self._my_zone.status,
-            "last_activity_timestamp": as_local(
-                datetime.fromtimestamp(self._my_zone.last_activity_timestamp)
+            # 0 until Pulse reports activity for the zone
+            "last_activity_timestamp": (
+                as_local(datetime.fromtimestamp(last_activity))
+                if last_activity
+                else None
             ),
         }
 
