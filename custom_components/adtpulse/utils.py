@@ -89,14 +89,17 @@ def via_gateway(
     DeviceInfo, and callers unpack this into their own.
     """
     identifier = gateway_identifier(site)
+    # For HA <2026.9, link by the gateway's identifier.
     if not VIA_DEVICE_ID_SUPPORTED:
         return {"via_device": identifier}
+    # Without a config entry the gateway device can't be found, so don't link
     if entry is None:
         return {}
     # Identifiers are only unique within a config entry, so search this one.
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         if identifier in device.identifiers:
             return {"via_device_id": device.id}
+    # The gateway isn't registered yet so leave the device unlinked, not broken
     return {}
 
 

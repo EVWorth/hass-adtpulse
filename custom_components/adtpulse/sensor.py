@@ -46,6 +46,7 @@ COORDINATOR_EXCEPTION_MAP: dict[type[Exception], tuple[str, str]] = {
     PulseAuthenticationError: ("Authentication Error", "mdi:account-alert"),
     PulseMFARequiredError: ("MFA Required", "mdi:account-reactivate"),
     PulseNotLoggedInError: ("Not Logged In", "mdi:account-off"),
+    # set the sensor state to "Unexpected Response" for PulseResponseError
     PulseResponseError: ("Unexpected Response", "mdi:file-alert"),
 }
 CONNECTION_STATUS_OK = ("Connection OK", "mdi:hand-okay")

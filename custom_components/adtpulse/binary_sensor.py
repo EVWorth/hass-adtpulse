@@ -226,6 +226,9 @@ class ADTPulseZoneSensor(ADTPulseEntity, BinarySensorEntity):
         """Return the class of the binary sensor."""
         return self._device_class
 
+    # fixing trouble_type so that it reports the correct type of trouble for the zone
+    # also fix timestamp so that reports none instead of unix epoch
+    # time for zones with no history
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
         """Return extra state attributes.
