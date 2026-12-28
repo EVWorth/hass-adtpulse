@@ -17,10 +17,11 @@ from pyadtpulse.exceptions import (
 )
 from homeassistant.exceptions import ConfigEntryNotReady
 from pyadtpulse.pulse_backoff import PulseBackoff
-from pyadtpulse.pyadtpulse_async import PulseUpdate, PyADTPulseAsync
+from pyadtpulse.pyadtpulse_async import PulseUpdate
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import ADTPULSE_DOMAIN
+from .pulse_client import ADTPulseClient
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +39,12 @@ RELOGIN_BACKOFF_INITIAL = 10.0
 class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
     """Update Coordinator for ADT Pulse entities."""
 
-    def __init__(self, hass: HomeAssistant, pulse_service: PyADTPulseAsync):
+    def __init__(self, hass: HomeAssistant, pulse_service: ADTPulseClient):
         """Initialize Pulse data update coordinator.
 
         Args:
             hass (HomeAssistant): hass object
-            pulse_service (PyADTPulseAsync): ADT Pulse API service object used to
+            pulse_service (ADTPulseClient): ADT Pulse API service object used to
                 fetch updates and manage session state.
         """
         logger.debug("%s: creating update coordinator", ADTPULSE_DOMAIN)
@@ -58,11 +59,18 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
             name=ADTPULSE_DOMAIN,
         )
         self._listener_dictionary: dict[str, CALLBACK_TYPE] = {}
+        # the alarm the entities were last told about
+        self._reported_alarm_type: str | None = None
 
     @property
-    def adtpulse(self) -> PyADTPulseAsync:
+    def adtpulse(self) -> ADTPulseClient:
         """Return the ADT Pulse service object."""
         return self._adt_pulse
+
+    @property
+    def alarm_type(self) -> str | None:
+        """Return the alarm Pulse shows, such as "BURGLARY ALARM", or None."""
+        return self._adt_pulse.alarm_type
 
     @callback
     def async_add_listener(
@@ -76,6 +84,10 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
     def async_update_listeners(self) -> None:
         """Update listeners based update returned data."""
         start_time = utcnow()
+        # an alarm going off doesn't change the armed status, so it isn't part
+        # of alarm_changed
+        alarm_type_changed = self.alarm_type != self._reported_alarm_type
+        self._reported_alarm_type = self.alarm_type
         if not self.data:
             self._call_all_listeners()
             logger.debug(
@@ -85,7 +97,7 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
             )
             return
         data_to_update: PulseUpdate = self.data
-        if data_to_update.alarm_changed:
+        if data_to_update.alarm_changed or alarm_type_changed:
             self._call_listener(ALARM_CONTEXT)
         for zone in data_to_update.updated_zones:
             self._call_listener(ZONE_CONTEXT_PREFIX + str(zone))

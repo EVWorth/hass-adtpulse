@@ -12,13 +12,14 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 def make_pulse(site_id: str = "12345") -> MagicMock:
-    """Return a PyADTPulseAsync stand-in that logs in without MFA."""
+    """Return a stand-in for the ADT Pulse client that logs in without MFA."""
     pulse = MagicMock()
     pulse.async_login = AsyncMock()
     pulse.async_logout = AsyncMock()
     pulse.async_request_mfa_code = AsyncMock(return_value="EMAIL")
     pulse.async_complete_mfa_login = AsyncMock()
     pulse.site.id = site_id
+    pulse.alarm_type = None
     return pulse
 
 

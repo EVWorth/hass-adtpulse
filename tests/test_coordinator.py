@@ -142,9 +142,29 @@ async def test_stop_during_relogin_ends_quietly(hass):
     assert pulse.async_wait_for_update.await_count == 1
 
 
+async def test_alarm_going_off_updates_the_alarm_entity(hass):
+    """An alarm doesn't change the armed status, but still reaches the entity."""
+    pulse = MagicMock(alarm_type=None)
+    coordinator = ADTPulseDataUpdateCoordinator(hass, pulse)
+    calls = []
+    coordinator.async_add_listener(
+        lambda: calls.append(coordinator.alarm_type), ALARM_CONTEXT
+    )
+    quiet = PulseUpdate(alarm_changed=False, updated_zones=set())
+    coordinator._publish_update(quiet, None)
+    assert calls == []
+    pulse.alarm_type = "BURGLARY ALARM"
+    coordinator._publish_update(quiet, None)
+    coordinator._publish_update(quiet, None)
+    assert calls == ["BURGLARY ALARM"]
+    pulse.alarm_type = None
+    coordinator._publish_update(quiet, None)
+    assert calls == ["BURGLARY ALARM", None]
+
+
 async def test_recovery_reaches_every_entity(hass):
     """The first update after an error makes every entity available again."""
-    coordinator = ADTPulseDataUpdateCoordinator(hass, MagicMock())
+    coordinator = ADTPulseDataUpdateCoordinator(hass, MagicMock(alarm_type=None))
     seen = []
     coordinator.async_add_listener(
         lambda: seen.append(coordinator.last_exception), "Zone 7"
@@ -175,7 +195,7 @@ async def test_failing_entity_does_not_stop_a_full_refresh(
     monkeypatch.setattr(
         DataUpdateCoordinator, "async_update_listeners", update_listeners
     )
-    coordinator = ADTPulseDataUpdateCoordinator(hass, MagicMock())
+    coordinator = ADTPulseDataUpdateCoordinator(hass, MagicMock(alarm_type=None))
     seen = []
 
     def boom():

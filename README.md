@@ -29,6 +29,14 @@ This platform supports the following services:
 * `alarm_arm_custom_bypass`
 
 
+### Alarms
+
+While Pulse shows an alarm, the alarm panel is `triggered`, and its `alarm_type` attribute has Pulse's text for it, such as `BURGLARY ALARM` or `FIRE ALARM`. After the panel is disarmed, Pulse shows `Uncleared Alarm` and the panel stays `triggered` until it is disarmed once more.
+
+A silent panic alarm is left out on purpose, so that it doesn't appear on screens in the house. If Pulse loses contact with the panel, the last known alarm keeps showing.
+
+This reads the ADT Pulse website, so it can be late or missing. Don't rely on it in place of ADT's own monitoring and alerts.
+
 ### Failed arming
 
 When an arm or disarm action fails, Home Assistant shows the error to whoever called it. Some callers, such as HomeKit or Siri, can't display it, so the integration also fires an `adtpulse_alarm_action_failed` event. It also fires when ADT accepts a command but the alarm hasn't reached the requested state 5 minutes later:

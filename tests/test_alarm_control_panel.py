@@ -45,6 +45,7 @@ def _alarm(
     coordinator = MagicMock()
     coordinator.adtpulse.site = site
     coordinator.last_exception = None
+    coordinator.alarm_type = None
     entity = ADTPulseAlarm(coordinator, site)
     entity.async_write_ha_state = MagicMock()
     return entity, site
@@ -295,6 +296,58 @@ async def test_new_action_replaces_pending_check(hass):
     _report(entity, site, ADT_ALARM_OFF)
     await _time_passes(hass)
     assert events == []
+
+
+@pytest.mark.parametrize(
+    ("status", "alarm_type"),
+    [(ADT_ALARM_AWAY, "BURGLARY ALARM"), (ADT_ALARM_OFF, "Uncleared Alarm")],
+)
+def test_alarm_is_triggered_until_cleared(status, alarm_type):
+    """An alarm shows as triggered while it sounds, and until it is cleared."""
+    entity, site = _alarm(zone_open=False)
+    site.alarm_control_panel.status = status
+    site.alarm_control_panel.last_update = 0
+    entity.coordinator.alarm_type = alarm_type
+    assert entity.alarm_state is AlarmControlPanelState.TRIGGERED
+    assert entity.extra_state_attributes["alarm_type"] == alarm_type
+    entity.coordinator.alarm_type = None
+    assert entity.alarm_state is not AlarmControlPanelState.TRIGGERED
+
+
+async def test_uncleared_alarm_can_be_cleared(hass):
+    """Disarming an already disarmed panel is sent to ADT if it has an alarm."""
+    entity, site = _alarm(zone_open=False)
+    entity.coordinator.alarm_type = "Uncleared Alarm"
+    _capture_failures(hass, entity)
+    site.async_disarm = AsyncMock(return_value=None)
+    await entity.async_alarm_disarm()
+    entity._stop_confirm()
+    site.async_disarm.assert_awaited_once_with()
+
+
+async def test_uncleared_alarm_explains_why_arming_is_refused(hass):
+    """Arming with an uncleared alarm says how to clear it."""
+    entity, site = _alarm(zone_open=False)
+    entity.coordinator.alarm_type = "Uncleared Alarm"
+    _capture_failures(hass, entity)
+    with pytest.raises(HomeAssistantError, match="shows Uncleared Alarm; disarm it"):
+        await entity.async_alarm_arm_away()
+    site.async_arm_away.assert_not_called()
+
+
+async def test_alarm_left_uncleared_after_disarm_is_reported(hass):
+    """Disarming that leaves the alarm uncleared says to disarm again."""
+    entity, site = _alarm(zone_open=False)
+    site.alarm_control_panel.status = ADT_ALARM_AWAY
+    entity.coordinator.alarm_type = "BURGLARY ALARM"
+    site.async_disarm = AsyncMock(return_value=None)
+    events = _capture_failures(hass, entity)
+    await entity.async_alarm_disarm()
+    entity.coordinator.alarm_type = "Uncleared Alarm"
+    _report(entity, site, ADT_ALARM_OFF)
+    await _time_passes(hass)
+    assert len(events) == 1
+    assert "disarm it again to clear it" in events[0].data["message"]
 
 
 async def test_arming_to_the_current_mode_is_ignored(hass):

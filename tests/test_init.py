@@ -57,7 +57,7 @@ async def test_network_error_retries_setup(hass, error):
     pulse = make_pulse()
     pulse.async_login.side_effect = error
     entry = _entry(hass)
-    with patch("custom_components.adtpulse.PyADTPulseAsync", return_value=pulse):
+    with patch("custom_components.adtpulse.ADTPulseClient", return_value=pulse):
         await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_RETRY
 
@@ -67,7 +67,7 @@ async def test_mfa_at_startup_starts_reauth(hass):
     pulse = make_pulse()
     pulse.async_login.side_effect = PulseMFARequiredError()
     entry = _entry(hass)
-    with patch("custom_components.adtpulse.PyADTPulseAsync", return_value=pulse):
+    with patch("custom_components.adtpulse.ADTPulseClient", return_value=pulse):
         await hass.config_entries.async_setup(entry.entry_id)
     assert entry.state is ConfigEntryState.SETUP_ERROR
     flows = hass.config_entries.flow.async_progress()
@@ -81,7 +81,7 @@ async def _setup_loaded_entry(hass):
     pulse.async_wait_for_update = AsyncMock(side_effect=asyncio.Event().wait)
     entry = _entry(hass)
     with (
-        patch("custom_components.adtpulse.PyADTPulseAsync", return_value=pulse),
+        patch("custom_components.adtpulse.ADTPulseClient", return_value=pulse),
         patch.object(hass.config_entries, "async_forward_entry_setups", AsyncMock()),
     ):
         await hass.config_entries.async_setup(entry.entry_id)

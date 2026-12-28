@@ -30,7 +30,6 @@ from pyadtpulse.exceptions import (
     PulseServiceTemporarilyUnavailableError,
 )
 from homeassistant.exceptions import ConfigEntryNotReady, ConfigEntryAuthFailed
-from pyadtpulse.pyadtpulse_async import PyADTPulseAsync
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.data_entry_flow import FlowResult
@@ -45,6 +44,7 @@ from .const import (
 )
 from .utils import async_register_gateway_device
 from .coordinator import ADTPulseDataUpdateCoordinator
+from .pulse_client import ADTPulseClient
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         logger.debug("Using ADT Pulse API host %s", host)
     if username is None or password is None or fingerprint is None:
         raise ConfigEntryAuthFailed("Null value for username, password, or fingerprint")
-    service = PyADTPulseAsync(
+    service = ADTPulseClient(
         username,
         password,
         fingerprint,

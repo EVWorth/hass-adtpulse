@@ -121,6 +121,17 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
         """Return the current alarm state."""
         if self._assumed_state is not None:
             return self._assumed_state
+        return self._reported_state
+
+    @property
+    def _reported_state(self) -> AlarmControlPanelState | None:
+        """Return the state Pulse reports, ignoring any assumed state.
+
+        An alarm that is over but not cleared still counts as triggered, as it
+        does on the panel, until it is disarmed again.
+        """
+        if self.coordinator.alarm_type is not None:
+            return AlarmControlPanelState.TRIGGERED
         return ALARM_MAP.get(self._alarm.status)
 
     @property
@@ -206,7 +217,7 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
         expected = self._confirm_state
         self._cancel_confirm = None
         self._confirm_state = None
-        actual = ALARM_MAP.get(self._alarm.status)
+        actual = self._reported_state
         if actual == expected:
             return
         logger.warning(
@@ -215,12 +226,20 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
             ACTION_CONFIRM_TIMEOUT,
             expected,
         )
-        self._fire_action_failed(
-            action,
-            force,
-            f"Pulse accepted the command, but the alarm is {actual} "
-            f"{ACTION_CONFIRM_TIMEOUT} seconds later instead of {expected}",
-        )
+        if (
+            action == AlarmControlPanelState.DISARMED
+            and self._alarm.status == ADT_ALARM_OFF
+        ):
+            message = (
+                f"The alarm is disarmed but still shows {self.coordinator.alarm_type}; "
+                "disarm it again to clear it"
+            )
+        else:
+            message = (
+                f"Pulse accepted the command, but the alarm is {actual} "
+                f"{ACTION_CONFIRM_TIMEOUT} seconds later instead of {expected}"
+            )
+        self._fire_action_failed(action, force, message)
 
     @callback
     def _stop_confirm(self) -> None:
@@ -311,6 +330,11 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
 
     def _check_if_system_armable(self, new_state: str, force: bool) -> None:
         """Checks if we can arm the system, raises exceptions if not."""
+        if self.alarm_state == AlarmControlPanelState.TRIGGERED:
+            raise HomeAssistantError(
+                f"Cannot set alarm to {new_state} because it shows "
+                f"{self.coordinator.alarm_type}; disarm it to clear that first"
+            )
         if self.alarm_state != AlarmControlPanelState.DISARMED:
             raise HomeAssistantError(
                 f"Cannot set alarm to {new_state} "
@@ -369,6 +393,7 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
                 datetime.fromtimestamp(self._alarm.last_update)
             ),
             "alarm_state": self._alarm.status,
+            "alarm_type": self.coordinator.alarm_type,
         }
 
     @property
@@ -410,7 +435,7 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
         # isn't a failure of the command
         if (
             self._confirm_state is not None
-            and ALARM_MAP.get(self._alarm.status) == self._confirm_state
+            and self._reported_state == self._confirm_state
         ):
             self._stop_confirm()
         self.async_write_ha_state()

@@ -5,11 +5,11 @@ from typing import Any
 from collections.abc import Mapping
 
 from homeassistant.core import callback
-from pyadtpulse.pyadtpulse_async import PyADTPulseAsync
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ADTPULSE_DATA_ATTRIBUTION
 from .coordinator import ADTPulseDataUpdateCoordinator
+from .pulse_client import ADTPulseClient
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class ADTPulseEntity(CoordinatorEntity[ADTPulseDataUpdateCoordinator]):
         """
         self._name = name
         # save references to commonly used objects
-        self._pulse_connection: PyADTPulseAsync = coordinator.adtpulse
+        self._pulse_connection: ADTPulseClient = coordinator.adtpulse
         self._site = self._pulse_connection.site
         self._gateway = self._site.gateway
         self._alarm = self._site.alarm_control_panel
