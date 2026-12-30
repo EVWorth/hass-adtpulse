@@ -15,6 +15,7 @@ from pyadtpulse.exceptions import (
 )
 from pyadtpulse.pulse_backoff import PulseBackoff
 from pyadtpulse.pyadtpulse_async import PulseUpdate
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from custom_components.adtpulse.coordinator import (
     ALARM_CONTEXT,
@@ -158,3 +159,37 @@ async def test_recovery_reaches_every_entity(hass):
     count = len(seen)
     coordinator._publish_update(quiet, None)
     assert len(seen) == count
+
+
+@pytest.mark.parametrize("fails_during", ["error", "recovery"])
+async def test_failing_entity_does_not_stop_a_full_refresh(
+    hass, monkeypatch, fails_during
+):
+    """One entity failing doesn't keep an error, or its end, from the others."""
+
+    def update_listeners(self):
+        # Home Assistant before 2026.5 doesn't catch a listener's errors
+        for update_callback, _ in list(self._listeners.values()):
+            update_callback()
+
+    monkeypatch.setattr(
+        DataUpdateCoordinator, "async_update_listeners", update_listeners
+    )
+    coordinator = ADTPulseDataUpdateCoordinator(hass, MagicMock())
+    seen = []
+
+    def boom():
+        if (coordinator.last_exception is not None) == (fails_during == "error"):
+            raise KeyError("unknown")
+
+    coordinator.async_add_listener(boom, "Zone 7")
+    coordinator.async_add_listener(
+        lambda: seen.append(coordinator.last_exception), "Gateway"
+    )
+    error = PulseServerConnectionError("DNS failure", _backoff())
+    coordinator._publish_update(None, error)
+    assert seen[-1] is error
+    coordinator._publish_update(
+        PulseUpdate(alarm_changed=False, updated_zones=set()), None
+    )
+    assert seen[-1] is None

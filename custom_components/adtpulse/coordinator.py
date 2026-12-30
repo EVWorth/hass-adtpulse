@@ -77,7 +77,7 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
         """Update listeners based update returned data."""
         start_time = utcnow()
         if not self.data:
-            super().async_update_listeners()
+            self._call_all_listeners()
             logger.debug(
                 "%s: async_update_listeners took %s",
                 ADTPULSE_DOMAIN,
@@ -97,6 +97,15 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
             ADTPULSE_DOMAIN,
             utcnow() - start_time,
         )
+
+    def _call_all_listeners(self) -> None:
+        """Call every entity's listener.
+
+        Used instead of the parent's async_update_listeners(), which lets a
+        listener's error through on Home Assistant before 2026.5.
+        """
+        for context in list(self._listener_dictionary):
+            self._call_listener(context)
 
     def _call_listener(self, context: str) -> None:
         """Call one entity's listener.
@@ -217,7 +226,7 @@ class ADTPulseDataUpdateCoordinator(DataUpdateCoordinator):
             if recovered:
                 # The error made every entity unavailable, and the update only
                 # reaches those it names, so tell the rest that it's over.
-                super().async_update_listeners()
+                self._call_all_listeners()
 
     def _start_reauth(self, ex: Exception) -> None:
         """Ask the user to re-authenticate after Pulse rejected the login."""
