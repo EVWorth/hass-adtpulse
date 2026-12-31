@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.util.dt import now, as_timestamp
 from pyadtpulse.exceptions import (
+    PulseResponseError,
     PulseMFARequiredError,
     PulseNotLoggedInError,
     PulseAccountLockedError,
@@ -45,6 +46,8 @@ COORDINATOR_EXCEPTION_MAP: dict[type[Exception], tuple[str, str]] = {
     PulseAuthenticationError: ("Authentication Error", "mdi:account-alert"),
     PulseMFARequiredError: ("MFA Required", "mdi:account-reactivate"),
     PulseNotLoggedInError: ("Not Logged In", "mdi:account-off"),
+    # set the sensor state to "Unexpected Response" for PulseResponseError
+    PulseResponseError: ("Unexpected Response", "mdi:file-alert"),
 }
 CONNECTION_STATUS_OK = ("Connection OK", "mdi:hand-okay")
 CONNECTION_STATUSES = list(COORDINATOR_EXCEPTION_MAP.values())
@@ -121,7 +124,7 @@ class ADTPulseConnectionStatus(SensorEntity, ADTPulseEntity):
         if not self.coordinator.last_exception:
             return CONNECTION_STATUS_OK[0]
         coordinator_exception = COORDINATOR_EXCEPTION_MAP.get(
-            type(self.coordinator.last_exception), ("", "")
+            type(self.coordinator.last_exception)
         )
         if coordinator_exception:
             return coordinator_exception[0]
@@ -133,7 +136,7 @@ class ADTPulseConnectionStatus(SensorEntity, ADTPulseEntity):
         if not self.coordinator.last_exception:
             return CONNECTION_STATUS_OK[1]
         coordinator_exception = COORDINATOR_EXCEPTION_MAP.get(
-            type(self.coordinator.last_exception), ("", "")
+            type(self.coordinator.last_exception)
         )
         if coordinator_exception:
             return coordinator_exception[1]

@@ -255,11 +255,29 @@ class ADTPulseAlarm(ADTPulseEntity, AlarmControlPanelEntity):
                 refused the command.
         """
         logger.debug("%s: Setting Alarm to %s", ADTPULSE_DOMAIN, action)
-        if action != AlarmControlPanelState.DISARMED:
-            self._check_if_system_armable(action, force)
-        if self.alarm_state == action:
+        # A request for the mode the alarm is already in is ignored, not
+        # failed. This check must come before _check_if_system_armable, which
+        # refuses to arm an armed alarm. Otherwise, arming away while
+        # already armed away raised and fired adtpulse_alarm_action_failed.
+        # ACTION_RESULT_STATE maps an action to the state it ends in, since
+        # Pulse reports a custom bypass arm as armed away.
+        if self.alarm_state == ACTION_RESULT_STATE.get(action, action):
+            # While Pulse or the gateway is offline, the mode last seen may be
+            # out of date, so the alarm may not really be armed. Fail an arm
+            # request rather than ignore it. A disarm is still ignored.
+            # The panel is always available, so ask what the other entities use
+            if action != AlarmControlPanelState.DISARMED and not super().available:
+                raise HomeAssistantError(
+                    f"Cannot set alarm to {action}: it last showed as "
+                    f"{self.alarm_state}, but Pulse or its gateway is offline, "
+                    "so that may be out of date"
+                )
             logger.warning("Attempting to set alarm to same state, ignoring")
             return False
+        # Only a real change of mode gets here, so a refusal now is a real
+        # failure such as armed in another mode or zones open without force.
+        if action != AlarmControlPanelState.DISARMED:
+            self._check_if_system_armable(action, force)
         if not self._gateway.is_online:
             self._assumed_state = action
         elif action == AlarmControlPanelState.DISARMED:

@@ -37,7 +37,11 @@ def _alarm_device_info(hass, entry, site) -> dict:
     coordinator.adtpulse.site = site
     entity = ADTPulseAlarm(coordinator, site)
     entity.hass = hass
-    return dict(entity.device_info)
+    info = entity.device_info
+    # Home Assistant 2026.12 deprecated dict() on a DeviceInfo
+    if hasattr(info, "as_dict"):
+        return info.as_dict()
+    return dict(info)
 
 
 async def test_alarm_links_to_gateway_by_device_id(hass):

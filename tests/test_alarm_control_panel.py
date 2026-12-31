@@ -44,6 +44,7 @@ def _alarm(
         setattr(site, name, AsyncMock(return_value=None))
     coordinator = MagicMock()
     coordinator.adtpulse.site = site
+    coordinator.last_exception = None
     entity = ADTPulseAlarm(coordinator, site)
     entity.async_write_ha_state = MagicMock()
     return entity, site
@@ -294,3 +295,30 @@ async def test_new_action_replaces_pending_check(hass):
     _report(entity, site, ADT_ALARM_OFF)
     await _time_passes(hass)
     assert events == []
+
+
+async def test_arming_to_the_current_mode_is_ignored(hass):
+    """Asking for the mode the alarm is already in isn't a failure."""
+    entity, site = _alarm(zone_open=False)
+    site.alarm_control_panel.status = ADT_ALARM_AWAY
+    events = _capture_failures(hass, entity)
+    await entity.async_alarm_arm_away()
+    await hass.async_block_till_done()
+    site.async_arm_away.assert_not_called()
+    assert events == []
+
+
+@pytest.mark.parametrize("gateway_online", [True, False])
+async def test_arming_to_a_mode_that_may_be_out_of_date_fails(hass, gateway_online):
+    """Without a good connection, the mode last seen may no longer be right."""
+    entity, site = _alarm(zone_open=False)
+    site.alarm_control_panel.status = ADT_ALARM_AWAY
+    site.gateway.is_online = gateway_online
+    if gateway_online:
+        entity.coordinator.last_exception = RuntimeError("no connection")
+    events = _capture_failures(hass, entity)
+    with pytest.raises(HomeAssistantError, match="may be out of date"):
+        await entity.async_alarm_arm_away()
+    await hass.async_block_till_done()
+    site.async_arm_away.assert_not_called()
+    assert len(events) == 1
