@@ -89,7 +89,12 @@ async def test_motion_does_not_block_arming(hass, method):
 
 @pytest.mark.parametrize(
     ("zone_state", "zone_status"),
-    [("Tamper", "Online"), ("Unknown", "Online"), ("Motion", "Low Battery")],
+    [
+        ("Tamper", "Online"),
+        ("Unknown", "Online"),
+        ("Motion", "Low Battery"),
+        ("LowBatt", "Online"),
+    ],
 )
 async def test_tamper_offline_or_trouble_still_blocks_arming(
     hass, zone_state, zone_status
