@@ -1,3 +1,15 @@
+## 1.2.1 (2026-12-31)
+
+### Fix
+
+- keep one failing entity from stopping a refresh of them all
+- drop the strings for a quick_relogin service that doesn't exist
+- ignore a request for the mode the alarm is already in
+- stop unpacking a DeviceInfo, deprecated in Home Assistant 2026.12
+- report the trouble in trouble_type, and no activity as none
+- give an unusable page from Pulse its own connection status
+- make every entity available again once an error is over
+
 ## 1.2.0 (2026-12-22)
 
 ### Feat
