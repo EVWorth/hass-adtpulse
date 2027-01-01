@@ -24,7 +24,7 @@ test = [
     "pytest-homeassistant-custom-component>=0.13.375",
     # The plugin (0.13.375) patches habluetooth.util.recover_adapter, which
     # habluetooth 10 removed. Drop this cap once a newer plugin works with it.
-    "habluetooth<10",
+    "habluetooth<11",
 ]
 
 [tool.uv]
