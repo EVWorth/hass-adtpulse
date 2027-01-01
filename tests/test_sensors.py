@@ -26,6 +26,23 @@ def test_trouble_type_is_the_trouble():
     assert sensor.extra_state_attributes == {"trouble_type": "Low Battery"}
 
 
+def test_low_battery_is_trouble_not_open():
+    """Pulse can report a low battery as the zone's state, still online (#43)."""
+    zone = {"state": "LowBatt", "status": "Online", "last_activity_timestamp": 0}
+    assert not _zone_sensor(False, **zone).is_on
+    trouble = _zone_sensor(True, **zone)
+    assert trouble.is_on
+    assert trouble.extra_state_attributes == {"trouble_type": "Low Battery"}
+
+
+@pytest.mark.parametrize("state", ["OK", "Open"])
+def test_zone_without_trouble_has_no_trouble_type(state):
+    """An online zone isn't in trouble, open or closed."""
+    sensor = _zone_sensor(True, state=state, status="Online")
+    assert not sensor.is_on
+    assert sensor.extra_state_attributes == {"trouble_type": None}
+
+
 def test_zone_without_activity_has_no_timestamp():
     """A zone Pulse has no activity for doesn't claim some in 1970."""
     sensor = _zone_sensor(False, state="OK", status="Online", last_activity_timestamp=0)

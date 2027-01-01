@@ -27,6 +27,7 @@ from .const import ADTPULSE_DOMAIN
 from .utils import (
     via_gateway,
     zone_is_open,
+    zone_trouble,
     zone_is_in_trouble,
     migrate_entity_name,
     get_gateway_unique_id,
@@ -236,10 +237,7 @@ class ADTPulseZoneSensor(ADTPulseEntity, BinarySensorEntity):
         currently status and last_activity_timestamp
         """
         if self._is_trouble_indicator:
-            if self.is_on:
-                return {"trouble_type": self._my_zone.status}
-            else:
-                return {"trouble_type": None}
+            return {"trouble_type": zone_trouble(self._my_zone)}
         last_activity = self._my_zone.last_activity_timestamp
         return {
             "status": self._my_zone.status,

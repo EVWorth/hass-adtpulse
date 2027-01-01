@@ -15,6 +15,10 @@ from .const import ADTPULSE_DOMAIN
 
 # pyadtpulse's state for a motion sensor that has just seen movement.
 ZONE_STATE_MOTION = "Motion"
+# pyadtpulse's state for a zone with a low battery. Pulse can report it in place
+# of open or closed, and still give the zone's status as online.
+ZONE_STATE_LOW_BATTERY = "LowBatt"
+LOW_BATTERY = "Low Battery"
 
 
 def migrate_entity_name(
@@ -109,13 +113,25 @@ def get_alarm_unique_id(site: ADTPulseSite) -> str:
 
 
 def zone_is_open(zone: ADTPulseZoneData) -> bool:
-    """Determine if a zone is opened."""
-    return zone.state != STATE_OK
+    """Determine if a zone is opened.
+
+    A low battery isn't an open zone: it's reported as trouble instead.
+    """
+    return zone.state not in (STATE_OK, ZONE_STATE_LOW_BATTERY)
+
+
+def zone_trouble(zone: ADTPulseZoneData) -> str | None:
+    """Return what is wrong with a zone, or None if it isn't in trouble."""
+    if zone.status != STATE_ONLINE:
+        return zone.status
+    if zone.state == ZONE_STATE_LOW_BATTERY:
+        return LOW_BATTERY
+    return None
 
 
 def zone_is_in_trouble(zone: ADTPulseZoneData) -> bool:
     """Determine if a zone is in trouble state."""
-    return zone.status != STATE_ONLINE
+    return zone_trouble(zone) is not None
 
 
 def zone_blocks_arming(zone: ADTPulseZoneData) -> bool:
@@ -139,8 +155,7 @@ def blocking_zones(site: ADTPulseSite) -> list[str]:
     if zones is None:
         return []
     return [
-        f"{zone.name} "
-        f"{(zone.status if zone_is_in_trouble(zone) else zone.state).lower()}"
+        f"{zone.name} {(zone_trouble(zone) or zone.state).lower()}"
         for zone in zones.values()
         if zone_blocks_arming(zone)
     ]
