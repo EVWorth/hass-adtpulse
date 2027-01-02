@@ -7,7 +7,7 @@ readme = "README.md"
 requires-python = ">=3.14.3"
 version = "1.2.1"
 
-dependencies = ["homeassistant>=2026.3.0", "pyadtpulse>=4.0.0,<5"]
+dependencies = ["homeassistant>=2026.3.0", "pyadtpulse>=4.2.0,<5"]
 
 [dependency-groups]
 dev = [
